@@ -93,14 +93,14 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 bash tools/dist_test.sh \
 
 ## Key Hyperparameter Switches in `BaronCurr` and `CurriculumQueue`
 
-The released main config `configs/pica/pica_faster_rcnn_r50_fpn_syncbn_90kx2.py` uses `OVDCROSSTwoStageDetector` + `OVDCrossModalRoIHead` + `BaronCurr` (`ovdet/methods/baron/baron_curr.py`) + `CurriculumQueue` (`ovdet/methods/curriculum_queue.py`). Compared to the matched Baron baseline (`BaronKD`, which uses plain FIFO queues and includes `loss_single`), `BaronCurr` replaces plain FIFO bag distillation with curriculum-keyed `loss_bag`.
+The released main config `configs/pica/pica_faster_rcnn_r50_fpn_syncbn_90kx2.py` uses `OVDCROSSTwoStageDetector` + `OVDCrossModalRoIHead` + `BaronCurr` (`ovdet/methods/baron/baron_curr.py`) + `CurriculumQueue` (`ovdet/methods/curriculum_queue.py`). Compared to the matched Baron baseline (`BaronKD`, which uses plain FIFO queues and includes `loss_single`), `BaronCurr` replaces plain FIFO bag distillation with curriculum-keyed `loss_bag` and omits `loss_single`.
 
 | Paper Symbol | Code Location | Default Setting | Paper Reference |
 | :--- | :--- | :--- | :--- |
 | Logit scale $\beta_{\text{bag}}$ ($\tau = 1/\beta_{\text{bag}}$) | `ovd_cfg.bag_temp` | `25.0` ($\tau=0.04$) | Sec. III-C, IV-A |
 | Alignment loss weight $\lambda_{\text{bag}}$ | `ovd_cfg.bag_weight` | `1.0` | Table XV (`0.5, 1.0, 1.5`) |
-| Queue capacity $M$ per modality | `queue_cfg.lengths` | `[4096, 4096]` (`min_return=1024`) | Table IX (`2048–8192`) |
-| Base tier ratios $(r_E^0, r_M^0, r_H^0)$ | `queue_cfg.mix_ratio` | `(0.33, 0.33, 0.33)` | Table IX |
+| Queue capacity $M$ per modality | `queue_cfg.lengths` | `[4096, 4096]` (`min_return=1024`) | Table X (`2048–8192`) |
+| Base tier ratios $(r_E^0, r_M^0, r_H^0)$ | `queue_cfg.mix_ratio` | `(0.33, 0.33, 0.33)` | Table X |
 | Warmup / ramp steps $(T_{\text{warm}}, T_{\text{ramp}})$ | `CurriculumQueue.__init__` | `warmup_iters=10000`, `ramp_iters=5000` | Sec. III-C, Fig. 2 |
 | Dynamic vs. constant schedule | `queue_cfg.dynamic_tiers` | `True` (linear ramp) | Table XV |
 | Low-signal quantile $p_q$ | `curriculum_queue.py` (`torch.quantile(max_pos, 0.05)` in both image & text branches, lines 183 & 269) | `0.05` | Table XV (`0.01, 0.03, 0.05, 0.10`) |
