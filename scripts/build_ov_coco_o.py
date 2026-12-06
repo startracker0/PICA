@@ -11,7 +11,7 @@
 规则（对应论文 OV-COCO-O 的构建）：
   1) 只保留图像文件真实存在的条目；
   2) 类别限制在 OV-COCO 65 类词表内，词表外类别整条丢弃；
-  3) 丢弃退化框（w<=0 或 h<=0）与越界框（容忍 2px，用于记录异常率）；
+  3) 丢弃退化框（w<=0 或 h<=0），统计越界框（>2px 容差；默认保留以复现已发布标注，传入 --drop_oob 可丢弃）；
   4) 按 novel 集合划分 base / novel，输出三份标注。
 
 输出：instances_val2017.json / _base.json / _novel.json + build_report.json

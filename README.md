@@ -50,12 +50,34 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 bash tools/dist_train.sh \
     configs/pica/pica_faster_rcnn_r50_fpn_syncbn_90kx2.py 4
 ```
 
-### Evaluate on OV-COCO / OV-COCO-C / OV-COCO-O
+### Evaluate on Clean OV-COCO
 ```bash
 CUDA_VISIBLE_DEVICES=0,1,2,3 bash tools/dist_test.sh \
     configs/pica/pica_faster_rcnn_r50_fpn_syncbn_90kx2.py \
     <path_to_checkpoint.pth> 4
 ```
+
+### Evaluate on OV-COCO-C or OV-COCO-O (via `--cfg-options`)
+```bash
+# OV-COCO-C (example: frost, severity 3)
+CUDA_VISIBLE_DEVICES=0,1,2,3 bash tools/dist_test.sh \
+    configs/pica/pica_faster_rcnn_r50_fpn_syncbn_90kx2.py \
+    <path_to_checkpoint.pth> 4 \
+    --cfg-options test_dataloader.dataset.data_prefix.img=data/coco-c/frost/3/
+
+# OV-COCO-O (example: painting)
+CUDA_VISIBLE_DEVICES=0,1,2,3 bash tools/dist_test.sh \
+    configs/pica/pica_faster_rcnn_r50_fpn_syncbn_90kx2.py \
+    <path_to_checkpoint.pth> 4 \
+    --cfg-options \
+      test_dataloader.dataset.data_root=data/ov_coco_o/painting/ \
+      test_dataloader.dataset.ann_file=annotations/instances_val2017_novel.json \
+      test_dataloader.dataset.data_prefix.img=val2017/ \
+      test_evaluator.0.ann_file=data/ov_coco_o/painting/annotations/instances_val2017_base.json \
+      test_evaluator.1.ann_file=data/ov_coco_o/painting/annotations/instances_val2017_novel.json
+```
+
+> **Scope note:** This repository provides the core Baron-based PICA implementation (`BaronCurr` + `CurriculumQueue`), the OV-COCO-O dataset construction script (`scripts/build_ov_coco_o.py`), and the per-domain statistics & 198-box audit (`docs/ov_coco_o_audit.md`).
 
 ## DG-OVOD Benchmark Construction (OV-COCO-O)
 
