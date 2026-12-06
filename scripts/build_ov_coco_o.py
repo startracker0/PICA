@@ -108,8 +108,18 @@ def main():
                 continue
         kept.append(x)
 
-    # Preserve full 80-class COCO categories header for MMDetection CocoMetric compatibility
-    cats = raw['categories']
+    # Preserve and validate canonical 80-class COCO categories header (sorted by official COCO id)
+    # so MMDetection's 80-class CocoMetric maps contiguous indices 0..79 without misalignment.
+    cats = sorted(raw['categories'], key=lambda c: c['id'])
+    if len(cats) != 80:
+        raise ValueError(
+            f"Expected 80 COCO categories in raw['categories'] for MMDetection CocoMetric alignment, "
+            f"got {len(cats)}."
+        )
+    cat_id_set = {c['id'] for c in cats}
+    missing_ov = OV_COCO_65_IDS - cat_id_set
+    if missing_ov:
+        raise ValueError(f"Raw annotation categories missing OV-COCO IDs: {sorted(missing_ov)}")
     base = [x for x in kept if x['category_id'] not in novel_ids]
     novel = [x for x in kept if x['category_id'] in novel_ids]
 

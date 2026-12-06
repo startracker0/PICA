@@ -37,7 +37,7 @@ ovd_pipeline = [
 det_dataset = dict(
     type='CocoDataset',
     data_root=data_root,
-    ann_file='data/coco/ovd/instances_train2017_base.json',
+    ann_file='ovd/instances_train2017_base.json',
     data_prefix=dict(img='train2017/'),
     filter_cfg=dict(filter_empty_gt=True, min_size=32),
     pipeline=det_pipeline)
@@ -45,7 +45,7 @@ det_dataset = dict(
 ovd_dataset = dict(
     type='CocoDataset',
     data_root=data_root,
-    ann_file='data/coco/ovd/instances_train2017_base.json',   # the gt boxes of base categories might be used
+    ann_file='ovd/instances_train2017_base.json',   # the gt boxes of base categories might be used
     data_prefix=dict(img='train2017/'),
     filter_cfg=dict(filter_empty_gt=False),
     pipeline=ovd_pipeline)
@@ -68,7 +68,7 @@ train_dataloader = dict(
 test_pipeline=_base_.test_pipeline
 backend_args=None
 
-test_root = 'data/coco/ovd/'
+test_root = 'data/coco/'
 val_dataloader = dict(
     batch_size=1,
     num_workers=2,
@@ -78,8 +78,8 @@ val_dataloader = dict(
     dataset=dict(
         type=dataset_type,
         data_root=test_root,
-        ann_file='instances_val2017_novel.json',
-        data_prefix=dict(img='data/coco/val2017/'),
+        ann_file='ovd/instances_val2017_novel.json',
+        data_prefix=dict(img='val2017/'),
         test_mode=True,
         pipeline=test_pipeline,
         backend_args=backend_args))

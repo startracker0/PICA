@@ -143,30 +143,10 @@ optim_wrapper = dict(               #bs64 lr0.04    bs32 0.02  bs16 0.01
 )
 load_from = 'checkpoints/res50_fpn_soco_star_400.pth'
 
-file_client_args=_base_.file_client_args
-branch_field= _base_.branch_field
-ovd_pipeline = [
-    dict(type='LoadImageFromFile', file_client_args=file_client_args),
-    dict(type='LoadAnnotations', with_bbox=True),
-    dict(
-        type='RandomChoiceResize',
-        scales=[(1333, 640), (1333, 672), (1333, 704), (1333, 736),
-                (1333, 768), (1333, 800)],
-        keep_ratio=True),
-    dict(type='RandomFlip', prob=0.5),
-    dict(
-        type='MixUp',
-        img_scale=(640, 640),
-        ratio_range=(0.8, 1.6),
-        pad_val=114.0),
-    dict(type='MultiBranch',
-         branch_field=branch_field,
-         kd_batch=dict(type='PackDetInputs')
-         )
-]
-
-det_dataset= _base_.det_dataset
-ovd_dataset= _base_.ovd_dataset
+# Uses the inherited multi-scale RandomChoiceResize + RandomFlip dual-branch pipelines
+# (_base_.det_dataset, _base_.ovd_dataset) matching our reported 20.7 checkpoint.
+det_dataset = _base_.det_dataset
+ovd_dataset = _base_.ovd_dataset
 batch_split = [4,4]#[2,2] [8, 8] 16*2  8*4  8*8   baron:(2+2)*16=64bs   ours:(4+4)*4gpu*2accumulative_counts=64bs    90k    lr=0.02*2
 train_dataloader = dict(
     batch_size=sum(batch_split),
