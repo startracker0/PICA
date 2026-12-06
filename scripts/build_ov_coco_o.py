@@ -1,28 +1,48 @@
 #!/usr/bin/env python
-"""T6: COCO-O → OV-COCO-O 标注构建（可独立运行）。
+"""Construct OV-COCO-O annotations aligned with the 48-base / 17-novel OV-COCO split.
 
-输入：
-  --raw_ann   原始 COCO-O（或任意 COCO 格式风格域）标注 json
-  --img_dir   该域图像目录
-  --ov_vocab  OV-COCO 65 类词表标注（取其 categories）
-  --novel     含 17 个 novel 类 GT 的标注（取其 category_id 集合）
-  --out_dir   输出目录
+Inputs:
+  --raw_ann   Official COCO-O domain annotation JSON (80-class COCO format)
+  --img_dir   Directory containing images for that COCO-O domain
+  --ov_vocab  (Optional) OV-COCO 65-class annotation JSON (e.g., instances_val2017_all.json);
+              if omitted, uses the canonical 65 OV-COCO category IDs (48 base + 17 novel)
+  --novel     (Optional) OV-COCO novel annotation JSON (instances_val2017_novel.json);
+              if omitted, uses the canonical 17 OV-COCO novel category IDs
+  --out_dir   Output directory
 
-规则（对应论文 OV-COCO-O 的构建）：
-  1) 只保留图像文件真实存在的条目；
-  2) 类别限制在 OV-COCO 65 类词表内，词表外类别整条丢弃；
-  3) 丢弃退化框（w<=0 或 h<=0），统计越界框（>2px 容差；默认保留以复现已发布标注，传入 --drop_oob 可丢弃）；
-  4) 按 novel 集合划分 base / novel，输出三份标注。
+Rules (matching the DG-OVOD / OV-COCO-O protocol in the paper):
+  1) Keep only images whose image files exist in --img_dir.
+  2) Filter annotations strictly to the 65 OV-COCO categories (48 base + 17 novel);
+     drop annotations from the 15 excluded COCO categories.
+  3) Drop degenerate boxes (w <= 0 or h <= 0); count slightly out-of-bounds boxes
+     (>2 px tolerance; kept by default to match reported counts, or pass --drop_oob).
+  4) Preserve the full 80-class COCO `categories` header in all output JSONs so that
+     standard 80-class MMDetection `CocoMetric` evaluators map contiguous class indices
+     0..79 to official COCO category IDs without misalignment, while `annotations`
+     contains only the target split (all 65, 48 base, or 17 novel).
 
-输出：instances_val2017.json / _base.json / _novel.json + build_report.json
+Outputs:
+  instances_val2017.json / instances_val2017_base.json / instances_val2017_novel.json
+  + build_report.json
 """
 import argparse
 import json
 import os
 
+# Canonical OV-COCO (48 base + 17 novel = 65) COCO category IDs
+OV_COCO_BASE_IDS = {
+    1, 2, 3, 4, 7, 8, 9, 15, 16, 19, 20, 23, 24, 25, 27, 31,
+    33, 34, 35, 38, 42, 44, 48, 50, 51, 52, 53, 54, 55, 56, 57, 59,
+    60, 62, 65, 70, 72, 73, 74, 75, 78, 79, 80, 82, 84, 85, 86, 90,
+}
+OV_COCO_NOVEL_IDS = {
+    5, 6, 17, 18, 21, 22, 28, 32, 36, 41, 47, 49, 61, 63, 76, 81, 87,
+}
+OV_COCO_65_IDS = OV_COCO_BASE_IDS | OV_COCO_NOVEL_IDS
+
 
 def load(p):
-    with open(p) as f:
+    with open(p, 'r', encoding='utf-8') as f:
         return json.load(f)
 
 
@@ -30,16 +50,34 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--raw_ann', required=True)
     ap.add_argument('--img_dir', required=True)
-    ap.add_argument('--ov_vocab', required=True)
-    ap.add_argument('--novel', required=True)
+    ap.add_argument('--ov_vocab', default=None,
+                    help='Optional OV-COCO 65-class annotation JSON (uses annotation category_ids if 65, else canonical 65 IDs)')
+    ap.add_argument('--novel', default=None,
+                    help='Optional OV-COCO novel annotation JSON (defaults to canonical 17 novel IDs)')
     ap.add_argument('--out_dir', required=True)
     ap.add_argument('--drop_oob', action='store_true',
-                    help='丢弃越界框（默认只统计不丢弃，以复现已发布标注）')
+                    help='Drop out-of-bounds boxes (>2px tolerance); by default only counted')
     a = ap.parse_args()
 
     raw = load(a.raw_ann)
-    vocab = {c['id'] for c in load(a.ov_vocab)['categories']}
-    novel_ids = {x['category_id'] for x in load(a.novel)['annotations']}
+
+    if a.novel is not None:
+        novel_ids = {x['category_id'] for x in load(a.novel)['annotations']}
+    else:
+        novel_ids = set(OV_COCO_NOVEL_IDS)
+
+    if a.ov_vocab is not None:
+        vocab_data = load(a.ov_vocab)
+        ann_ids = {x['category_id'] for x in vocab_data.get('annotations', [])}
+        cat_ids = {c['id'] for c in vocab_data.get('categories', [])}
+        if len(ann_ids) == 65:
+            vocab = ann_ids
+        elif len(cat_ids) == 65:
+            vocab = cat_ids
+        else:
+            vocab = set(OV_COCO_65_IDS)
+    else:
+        vocab = set(OV_COCO_65_IDS)
 
     present = {f for f in os.listdir(a.img_dir)
                if f.lower().endswith(('.jpg', '.jpeg', '.png'))}
@@ -70,7 +108,8 @@ def main():
                 continue
         kept.append(x)
 
-    cats = [c for c in raw['categories'] if c['id'] in vocab]
+    # Preserve full 80-class COCO categories header for MMDetection CocoMetric compatibility
+    cats = raw['categories']
     base = [x for x in kept if x['category_id'] not in novel_ids]
     novel = [x for x in kept if x['category_id'] in novel_ids]
 
@@ -82,7 +121,7 @@ def main():
                          ('instances_val2017_novel.json', novel)]:
         out = dict(common)
         out['annotations'] = subset
-        with open(os.path.join(a.out_dir, name), 'w') as f:
+        with open(os.path.join(a.out_dir, name), 'w', encoding='utf-8') as f:
             json.dump(out, f)
 
     report = dict(raw_images=len(raw['images']), kept_images=len(imgs),
@@ -90,9 +129,12 @@ def main():
                   dropped_out_of_vocab=dropped_cat, dropped_degenerate=dropped_degen,
                   dropped_out_of_bounds=dropped_oob,
                   base_anns=len(base), novel_anns=len(novel),
+                  base_classes_with_gt=len({x['category_id'] for x in base}),
                   novel_classes_with_gt=len({x['category_id'] for x in novel}),
-                  vocab_categories=len(cats))
-    json.dump(report, open(os.path.join(a.out_dir, 'build_report.json'), 'w'), indent=2)
+                  header_categories=len(cats),
+                  active_vocab_size=len(vocab))
+    with open(os.path.join(a.out_dir, 'build_report.json'), 'w', encoding='utf-8') as f:
+        json.dump(report, f, indent=2)
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 

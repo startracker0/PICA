@@ -14,10 +14,6 @@ import torch.nn as nn
 class BaronCurr(BaronKD):
     def __init__(self, **kwargs):
         super(BaronCurr, self).__init__(**kwargs)
-        self.cross_attn = nn.MultiheadAttention(embed_dim=512, num_heads=4, batch_first=True)
-        self.temp_patch_to_word = nn.Parameter(torch.tensor(0.07))
-        self.temp_word_to_patch = nn.Parameter(torch.tensor(0.07))
-        # self.attn_weight = 1.0
 
     def get_losses(self, pseudo_words, pseudo_words_ori, sampling_results, clip_model, images,
                    *args, **kwargs):
